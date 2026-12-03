@@ -34,9 +34,15 @@ public final class SubdivisionMining {
         Material(String id, Supplier<Block> original) {
             this.id = id;
             this.original = original;
-            this.fragment = ITEMS.register(id + "_fragment", () -> new Item(new Item.Properties()));
+            this.fragment = ITEMS.register(id + "_fragment", () -> new FragmentItem(this));
             this.tile = BLOCKS.register(id + "_tiles", () -> new TileBlock(this,
                 BlockBehaviour.Properties.ofFullCopy(original.get()).noLootTable().noOcclusion()));
+        }
+        public Item dropFragment() {
+            return (this == STONE ? COBBLESTONE : this).fragment.get();
+        }
+        public boolean acceptsFragment(Material held) {
+            return this == held || (this == STONE && held == COBBLESTONE);
         }
         public static Material of(BlockState state) {
             if (state.getBlock() instanceof TileBlock tile) return tile.material;

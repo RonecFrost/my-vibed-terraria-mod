@@ -4,6 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
@@ -19,7 +21,7 @@ import java.util.WeakHashMap;
 import java.util.Map;
 
 final class MiningEngine {
-    private record Target(BlockPos pos, int bit, BlockState state) {}
+    record Target(BlockPos pos, int bit, BlockState state) {}
     private static final class Progress {
         long tick = Long.MIN_VALUE;
         Target target;
@@ -35,7 +37,7 @@ final class MiningEngine {
         Progress p = PROGRESS.computeIfAbsent(player, k -> new Progress());
         long now = level.getGameTime();
         if (p.level == level && p.tick == now) return;
-        Target target = mode == 2 ? smart(player) : precision(player);
+        Target target = select(player, mode);
         ItemStack held = player.getMainHandItem();
         if (p.level != level || p.tick != now - 1 || p.mode != mode || !java.util.Objects.equals(p.target,target)
             || !ItemStack.isSameItemSameComponents(p.tool,held)) p.amount = 0;
@@ -58,18 +60,21 @@ final class MiningEngine {
         boolean drops = !player.isCreative() && (!original.requiresCorrectToolForDrops() || player.hasCorrectToolForDrops(original))
             && level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS);
         if (!level.setBlock(target.pos,replacement,Block.UPDATE_ALL)) return;
-        if (drops) Block.popResource(level,target.pos,new ItemStack(material.fragment.get()));
+        if (drops) Block.popResource(level,target.pos,new ItemStack(material.dropFragment()));
         if (!player.isCreative()) held.mineBlock(level,original,target.pos,player);
         level.levelEvent(2001,target.pos,Block.getId(original));
         player.swing(net.minecraft.world.InteractionHand.MAIN_HAND,true);
         p.target = null;
     }
-    private static Target precision(ServerPlayer player) {
+    static Target select(Player player, int mode) {
+        return mode == 2 ? smart(player) : precision(player);
+    }
+    private static Target precision(Player player) {
         Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
         return hit(player,eye,eye.add(look.scale(player.blockInteractionRange())));
     }
-    private static Target hit(ServerPlayer player, Vec3 from, Vec3 to) {
-        ServerLevel level = player.serverLevel();
+    private static Target hit(Player player, Vec3 from, Vec3 to) {
+        Level level = player.level();
         BlockHitResult result = level.clip(new ClipContext(from,to,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,player));
         if (result.getType() != HitResult.Type.BLOCK) return null;
         BlockPos pos = result.getBlockPos();
@@ -82,7 +87,7 @@ final class MiningEngine {
         int bit = x | y << 1 | z << 2;
         return (TileBlock.mask(state) & (1 << bit)) != 0 ? new Target(pos,bit,state) : null;
     }
-    private static Target smart(ServerPlayer player) {
+    private static Target smart(Player player) {
         Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
         if (Math.abs(look.y) > .72) return precision(player);
         Direction direction = Direction.getNearest(look.x,0,look.z);
@@ -102,7 +107,7 @@ final class MiningEngine {
                 Vec3 center = new Vec3((x+.5)/2,(y+.5)/2,(z+.5)/2);
                 if (eye.distanceToSqr(center) > range*range) continue;
                 BlockPos pos = BlockPos.containing(center);
-                BlockState state = player.serverLevel().getBlockState(pos);
+                BlockState state = player.level().getBlockState(pos);
                 if (SubdivisionMining.Material.of(state) == null) continue;
                 int bit = Math.floorMod(x,2) | Math.floorMod(y,2)<<1 | Math.floorMod(z,2)<<2;
                 if ((TileBlock.mask(state) & (1<<bit)) == 0) continue;

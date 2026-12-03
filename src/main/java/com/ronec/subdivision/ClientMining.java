@@ -5,6 +5,15 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.BlockPos;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.RenderType;
+import net.neoforged.neoforge.client.event.RenderHighlightEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -28,6 +37,47 @@ public final class ClientMining {
             event.setCanceled(true);
             event.setSwingHand(false);
         }
+    }
+    private record Preview(BlockPos pos, int bit, boolean placing) {}
+    private static Preview preview(Minecraft mc) {
+        if (mc.player == null || mc.level == null || mc.options.hideGui || mc.player.isSpectator()) return null;
+        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            for (var hand : net.minecraft.world.InteractionHand.values()) {
+                if (mc.player.getItemInHand(hand).getItem() instanceof FragmentItem fragment) {
+                    int bit = FragmentItem.placementBit(hit.getBlockPos(),hit.getLocation(),hit.getDirection(),
+                        mc.level.getBlockState(hit.getBlockPos()),fragment.material);
+                    if (bit >= 0) return new Preview(hit.getBlockPos(),bit,true);
+                }
+            }
+        }
+        if (mode == 0 || (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.ENTITY)) return null;
+        var target = MiningEngine.select(mc.player,mode);
+        return target == null ? null : new Preview(target.pos(),target.bit(),false);
+    }
+    private static void draw(Preview p, PoseStack pose, VertexConsumer lines, Vec3 cam) {
+        double x = p.pos.getX() + (p.bit & 1)*.5 - cam.x;
+        double y = p.pos.getY() + ((p.bit >> 1)&1)*.5 - cam.y;
+        double z = p.pos.getZ() + ((p.bit >> 2)&1)*.5 - cam.z;
+        double pad = .002;
+        // Bright yellow for the exact mining target or the empty placement cell.
+        LevelRenderer.renderLineBox(pose,lines,x-pad,y-pad,z-pad,x+.5+pad,y+.5+pad,z+.5+pad,
+            1f,p.placing ? .95f : .82f,.08f,1f);
+    }
+    @SubscribeEvent public static void highlight(RenderHighlightEvent.Block event) {
+        Preview p = preview(Minecraft.getInstance());
+        if (p == null) return;
+        event.setCanceled(true);
+        draw(p,event.getPoseStack(),event.getMultiBufferSource().getBuffer(RenderType.lines()),event.getCamera().getPosition());
+    }
+    @SubscribeEvent public static void highlightWithoutVanillaHit(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.hitResult != null && mc.hitResult.getType() != HitResult.Type.MISS) return;
+        Preview p = preview(mc);
+        if (p == null) return;
+        var buffers = mc.renderBuffers().bufferSource();
+        draw(p,event.getPoseStack(),buffers.getBuffer(RenderType.lines()),event.getCamera().getPosition());
+        buffers.endBatch(RenderType.lines());
     }
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();

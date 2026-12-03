@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.148'
 }
 group = 'com.ronec.subdivision'
-version = '0.1.0-alpha'
+version = '0.1.1-alpha'
 base { archivesName = 'subdivision-mining' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge {

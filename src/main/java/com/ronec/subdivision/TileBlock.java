@@ -41,6 +41,6 @@ public final class TileBlock extends Block {
         return SHAPES[mask(state)];
     }
     @Override protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        return List.of(new ItemStack(material.fragment.get(), Integer.bitCount(mask(state))));
+        return List.of(new ItemStack(material.dropFragment(), Integer.bitCount(mask(state))));
     }
 }
