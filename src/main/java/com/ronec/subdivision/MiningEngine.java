@@ -34,7 +34,8 @@ public final class MiningEngine {
         Target target;
         ServerLevel level;
         int mode;
-        float amount;
+        double amount;
+        BlockPos carryParent;
         ItemStack tool = ItemStack.EMPTY;
     }
     private static final Map<ServerPlayer,Progress> PROGRESS = new WeakHashMap<>();
@@ -42,7 +43,9 @@ public final class MiningEngine {
     static void request(ServerPlayer player, int mode) {
         if (mode == 0) { PROGRESS.remove(player); return; }
         Progress p = PROGRESS.computeIfAbsent(player, k -> new Progress());
-        if (p.requestLevel != player.serverLevel() || p.requestedMode != mode) p.amount = 0;
+        if (p.requestLevel != player.serverLevel() || p.requestedMode != mode) {
+            p.amount = 0; p.carryParent = null;
+        }
         p.requestLevel = player.serverLevel();
         p.requestedMode = mode;
         p.lastRequest = player.serverLevel().getGameTime();
@@ -65,17 +68,25 @@ public final class MiningEngine {
         if (p.level == level && p.tick == now) return;
         Target target = select(player, mode);
         ItemStack held = player.getMainHandItem();
-        if (p.level != level || p.tick != now - 1 || p.mode != mode || !java.util.Objects.equals(p.target,target)
-            || !ItemStack.isSameItemSameComponents(p.tool,held)) p.amount = 0;
+        boolean sameSession = p.level == level && p.tick == now - 1 && p.mode == mode
+            && ItemStack.isSameItemSameComponents(p.tool,held);
+        boolean nextPieceOfParent = p.carryParent != null && target != null && p.carryParent.equals(target.pos);
+        if (!sameSession || (!java.util.Objects.equals(p.target,target) && !nextPieceOfParent)) p.amount = 0;
+        p.carryParent = null;
         p.tick = now; p.level = level; p.target = target; p.mode = mode; p.tool = held.copy();
         if (target == null || !level.mayInteract(player,target.pos) || !level.getWorldBorder().isWithinBounds(target.pos)) { p.amount = 0; return; }
         var material = SubdivisionMining.Material.of(target.state);
         if (material == null) return;
         BlockState original = material.original.get().defaultBlockState();
+        // Vanilla progress already includes hardness, held tool, enchantments,
+        // haste, fatigue, underwater/airborne penalties and harvest suitability.
+        // The same calculation applies to subdivision modes in creative for testing.
         float speed = original.getDestroyProgress(player,level,target.pos);
-        if (speed <= 0 && !player.isCreative()) return;
-        p.amount += player.isCreative() ? 1 : Math.min(0.5f, speed * 8f);
-        if (p.amount < 1) return;
+        double delta = MiningTiming.perTick(speed);
+        if (delta <= 0) { p.amount = 0; return; }
+        p.amount += delta;
+        if (!MiningTiming.ready(p.amount)) return;
+        double carry = MiningTiming.remainder(p.amount);
         p.amount = 0;
         if (!level.getBlockState(target.pos).equals(target.state)) return;
         if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level,target.pos,target.state,player)).isCanceled()) return;
@@ -90,6 +101,13 @@ public final class MiningEngine {
         if (!player.isCreative()) held.mineBlock(level,original,target.pos,player);
         level.levelEvent(2001,target.pos,Block.getId(original));
         player.swing(net.minecraft.world.InteractionHand.MAIN_HAND,true);
+        // A completed tile can leave a fractional tick of work. Keep that
+        // only for the next tile of this parent, never a new mining session.
+        if (remainder != 0) {
+            p.amount = carry;
+            p.carryParent = target.pos;
+        }
+        p.tool = player.getMainHandItem().copy(); // normal durability wear is not a tool swap
         p.target = null;
     }
     static Target select(Player player, int mode) {

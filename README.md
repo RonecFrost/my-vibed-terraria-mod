@@ -1,4 +1,4 @@
-# Subdivision Mining — 0.1.2-alpha
+# Subdivision Mining — 0.1.3-alpha
 
 Standalone Minecraft Java 1.21.1 / NeoForge 21.1.268 / Java 21 prototype. No Ant Farm dependency.
 
@@ -31,3 +31,8 @@ Build: Java 21, Gradle 8.12, Python 3. Run `gradle build`. Generated baked model
 - Precision clips occupied half-cube geometry individually. Smart falls back to precision when its tunnel scan finds no reachable cell. The yellow preview is rendered independently of vanilla block outlines.
 - Right-click with a fragment to start a subdivision in adjacent air, including on the outside of a different material. Empty cells inside a partial parent block accept only its exact material. No mixed-material parent blocks. Cobblestone never restores stone. Legacy stone fragments can still restore stone; regular stone mining still yields cobblestone.
 - Client and server must both update. Test holding attack stationary and while moving, stop/restart, all six placement faces, smart highlight with and without a vanilla hit, and the stone/cobblestone mismatch.
+
+## 0.1.3 changes
+- Precision and smart mining now both use the vanilla original block destroy progress multiplied by eight, with fractional carry between consecutive pieces of the same parent. No fixed two-tick floor and no creative instant-break bypass in subdivision modes. Creative still does not consume durability or drop items. Standard mode stays vanilla.
+- At most one tile per server tick; very fast tools may take eight ticks for all eight tiles even when vanilla can break a full block faster. No carry across changed targets, tools, modes, or interrupted sessions except normal continuation of the same parent.
+- Regression checks run during Gradle check. Test in survival and creative using bare hands on dirt, different pickaxe tiers on stone, and compare against normal mining without changing other conditions. No changes to placement, materials, or highlights.

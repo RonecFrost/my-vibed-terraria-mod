@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.148'
 }
 group = 'com.ronec.subdivision'
-version = '0.1.2-alpha'
+version = '0.1.3-alpha'
 base { archivesName = 'subdivision-mining' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge {
@@ -20,3 +20,10 @@ tasks.register('generateTileResources', Exec) {
     commandLine 'python3', 'tools/generate_assets.py', generated.get().asFile.absolutePath
 }
 tasks.named('processResources') { dependsOn 'generateTileResources' }
+
+tasks.register('miningTimingRegression', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ronec.subdivision.MiningTimingTest'
+}
+tasks.named('check') { dependsOn tasks.named('miningTimingRegression') }

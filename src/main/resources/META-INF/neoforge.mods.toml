@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="subdivisionmining"
-version="0.1.2-alpha"
+version="0.1.3-alpha"
 displayName="Subdivision Mining"
 description='''Experimental eight-part block mining and smart tunnel excavation.'''
 [[dependencies.subdivisionmining]]
