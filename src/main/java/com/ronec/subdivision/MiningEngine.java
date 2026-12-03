@@ -19,11 +19,18 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import java.util.WeakHashMap;
 import java.util.Map;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-final class MiningEngine {
+@EventBusSubscriber(modid=SubdivisionMining.ID)
+public final class MiningEngine {
     record Target(BlockPos pos, int bit, BlockState state) {}
     private static final class Progress {
         long tick = Long.MIN_VALUE;
+        long lastRequest = Long.MIN_VALUE;
+        int requestedMode;
+        ServerLevel requestLevel;
         Target target;
         ServerLevel level;
         int mode;
@@ -31,7 +38,26 @@ final class MiningEngine {
         ItemStack tool = ItemStack.EMPTY;
     }
     private static final Map<ServerPlayer,Progress> PROGRESS = new WeakHashMap<>();
-    static void tick(ServerPlayer player, int mode) {
+    // Input packets renew a short lease; progress is advanced exactly once per server tick.
+    static void request(ServerPlayer player, int mode) {
+        if (mode == 0) { PROGRESS.remove(player); return; }
+        Progress p = PROGRESS.computeIfAbsent(player, k -> new Progress());
+        if (p.requestLevel != player.serverLevel() || p.requestedMode != mode) p.amount = 0;
+        p.requestLevel = player.serverLevel();
+        p.requestedMode = mode;
+        p.lastRequest = player.serverLevel().getGameTime();
+    }
+    @SubscribeEvent public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        Progress p = PROGRESS.get(player);
+        if (p == null) return;
+        long now = player.serverLevel().getGameTime();
+        if (p.requestLevel != player.serverLevel() || now - p.lastRequest > 4 || player.isSpectator() || !player.isAlive() || !player.getAbilities().mayBuild) {
+            PROGRESS.remove(player); return;
+        }
+        tick(player,p.requestedMode);
+    }
+    private static void tick(ServerPlayer player, int mode) {
         ServerLevel level = player.serverLevel();
         if (player.isSpectator() || !player.getAbilities().mayBuild || !player.isAlive()) return;
         Progress p = PROGRESS.computeIfAbsent(player, k -> new Progress());
@@ -42,7 +68,7 @@ final class MiningEngine {
         if (p.level != level || p.tick != now - 1 || p.mode != mode || !java.util.Objects.equals(p.target,target)
             || !ItemStack.isSameItemSameComponents(p.tool,held)) p.amount = 0;
         p.tick = now; p.level = level; p.target = target; p.mode = mode; p.tool = held.copy();
-        if (target == null || !level.mayInteract(player,target.pos) || !level.getWorldBorder().isWithinBounds(target.pos)) return;
+        if (target == null || !level.mayInteract(player,target.pos) || !level.getWorldBorder().isWithinBounds(target.pos)) { p.amount = 0; return; }
         var material = SubdivisionMining.Material.of(target.state);
         if (material == null) return;
         BlockState original = material.original.get().defaultBlockState();
@@ -67,7 +93,11 @@ final class MiningEngine {
         p.target = null;
     }
     static Target select(Player player, int mode) {
-        return mode == 2 ? smart(player) : precision(player);
+        if (mode == 2) {
+            Target target = smart(player);
+            if (target != null) return target;
+        }
+        return precision(player);
     }
     private static Target precision(Player player) {
         Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
@@ -80,12 +110,19 @@ final class MiningEngine {
         BlockPos pos = result.getBlockPos();
         BlockState state = level.getBlockState(pos);
         if (SubdivisionMining.Material.of(state) == null) return null;
-        Vec3 point = result.getLocation().add(Vec3.atLowerCornerOf(result.getDirection().getNormal()).scale(-0.00001));
-        int x = point.x - pos.getX() >= .5 ? 1 : 0;
-        int y = point.y - pos.getY() >= .5 ? 1 : 0;
-        int z = point.z - pos.getZ() >= .5 ? 1 : 0;
-        int bit = x | y << 1 | z << 2;
-        return (TileBlock.mask(state) & (1 << bit)) != 0 ? new Target(pos,bit,state) : null;
+        // Resolve the actual occupied half-cube by clipping against each cell.
+        // The vanilla outline clip above still stops rays at intervening blocks.
+        int mask = TileBlock.mask(state);
+        int best = -1;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (int bit = 0; bit < 8; bit++) {
+            if ((mask & (1 << bit)) == 0) continue;
+            BlockHitResult cell = TileBlock.SHAPES[1 << bit].clip(from,to,pos);
+            if (cell == null) continue;
+            double distance = from.distanceToSqr(cell.getLocation());
+            if (distance < nearest) { nearest = distance; best = bit; }
+        }
+        return best < 0 ? null : new Target(pos,best,state);
     }
     private static Target smart(Player player) {
         Vec3 eye = player.getEyePosition(), look = player.getLookAngle();

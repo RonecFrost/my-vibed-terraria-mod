@@ -26,6 +26,7 @@ import org.lwjgl.glfw.GLFW;
 @EventBusSubscriber(modid=SubdivisionMining.ID,value=Dist.CLIENT)
 public final class ClientMining {
     private static int mode = 0;
+    private static int sentMode = 0;
     private static final KeyMapping MODE = new KeyMapping("key.subdivisionmining.mode",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_B,"key.categories.subdivisionmining");
     @EventBusSubscriber(modid=SubdivisionMining.ID,value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
     public static class ModEvents {
@@ -41,12 +42,14 @@ public final class ClientMining {
     private record Preview(BlockPos pos, int bit, boolean placing) {}
     private static Preview preview(Minecraft mc) {
         if (mc.player == null || mc.level == null || mc.options.hideGui || mc.player.isSpectator()) return null;
-        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+        if (!mc.options.keyAttack.isDown() && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             for (var hand : net.minecraft.world.InteractionHand.values()) {
                 if (mc.player.getItemInHand(hand).getItem() instanceof FragmentItem fragment) {
-                    int bit = FragmentItem.placementBit(hit.getBlockPos(),hit.getLocation(),hit.getDirection(),
-                        mc.level.getBlockState(hit.getBlockPos()),fragment.material);
-                    if (bit >= 0) return new Preview(hit.getBlockPos(),bit,true);
+                    var target = FragmentItem.placement(mc.level,hit.getBlockPos(),hit.getLocation(),hit.getDirection(),fragment.material);
+                    if (target != null && !mc.level.isOutsideBuildHeight(target.pos())
+                        && mc.level.getWorldBorder().isWithinBounds(target.pos())
+                        && mc.level.isUnobstructed(null,TileBlock.SHAPES[1 << target.bit()].move(target.pos().getX(),target.pos().getY(),target.pos().getZ())))
+                        return new Preview(target.pos(),target.bit(),true);
                 }
             }
         }
@@ -67,12 +70,12 @@ public final class ClientMining {
         Preview p = preview(Minecraft.getInstance());
         if (p == null) return;
         event.setCanceled(true);
-        draw(p,event.getPoseStack(),event.getMultiBufferSource().getBuffer(RenderType.lines()),event.getCamera().getPosition());
+        // Draw independently of the vanilla block-outline event in the level stage.
     }
     @SubscribeEvent public static void highlightWithoutVanillaHit(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.hitResult != null && mc.hitResult.getType() != HitResult.Type.MISS) return;
+        // Smart targeting can be off the crosshair, or have no vanilla block hit at all.
         Preview p = preview(mc);
         if (p == null) return;
         var buffers = mc.renderBuffers().bufferSource();
@@ -81,13 +84,15 @@ public final class ClientMining {
     }
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.screen != null) return;
-        while (MODE.consumeClick()) {
+        if (mc.player == null || mc.level == null) { sentMode = 0; return; }
+        if (mc.screen == null) while (MODE.consumeClick()) {
             mode = (mode + 1) % 3;
             mc.player.displayClientMessage(Component.translatable("mode.subdivisionmining."+mode),true);
         }
-        if (mode != 0 && mc.options.keyAttack.isDown() && mc.hitResult != null
-            && mc.hitResult.getType() != HitResult.Type.ENTITY)
-            PacketDistributor.sendToServer(new MiningRequest(mode));
+        int active = mc.screen == null && !mc.player.isSpectator() && mode != 0
+            && mc.options.keyAttack.isDown()
+            && (mc.hitResult == null || mc.hitResult.getType() != HitResult.Type.ENTITY) ? mode : 0;
+        if (active != 0 || sentMode != 0) PacketDistributor.sendToServer(new MiningRequest(active));
+        sentMode = active;
     }
 }

@@ -42,7 +42,7 @@ public final class SubdivisionMining {
             return (this == STONE ? COBBLESTONE : this).fragment.get();
         }
         public boolean acceptsFragment(Material held) {
-            return this == held || (this == STONE && held == COBBLESTONE);
+            return this == held;
         }
         public static Material of(BlockState state) {
             if (state.getBlock() instanceof TileBlock tile) return tile.material;
@@ -57,7 +57,7 @@ public final class SubdivisionMining {
         bus.addListener(this::registerNetwork);
     }
     private void registerNetwork(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(MiningRequest.TYPE, MiningRequest.CODEC, MiningRequest::handle);
+        event.registrar("2").playToServer(MiningRequest.TYPE, MiningRequest.CODEC, MiningRequest::handle);
     }
     public static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath(ID, path); }
 }

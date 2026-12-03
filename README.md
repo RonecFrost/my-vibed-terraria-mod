@@ -1,4 +1,4 @@
-# Subdivision Mining — 0.1.1-alpha
+# Subdivision Mining — 0.1.2-alpha
 
 Standalone Minecraft Java 1.21.1 / NeoForge 21.1.268 / Java 21 prototype. No Ant Farm dependency.
 
@@ -22,6 +22,12 @@ Build: Java 21, Gradle 8.12, Python 3. Run `gradle build`. Generated baked model
 
 ## 0.1.1 changes
 - Yellow selection outline uses the same target selector as the server, including smart mode. A yellow preview also marks a valid empty cell when holding a fragment.
-- Right-click an exposed internal face of a partial block with a matching fragment to refill that cell. No new parent blocks or mixed materials. Filling the eighth cell restores the original vanilla block. Stone accepts cobblestone fragments (its normal drop) and legacy stone fragments. Cobblestone accepts only cobblestone fragments.
+- Right-click an exposed internal face of a partial block with a matching fragment to refill that cell. As of 0.1.2, fragments can start new parent blocks in adjacent air; only exact matching materials can refill a partial block. Filling the eighth cell restores the corresponding vanilla block.
 - Fragment item models are small textured 3D cubes (quarter of normal GUI area). Existing block and item IDs are preserved.
 - Check that a fully restored block has its original state/material, mismatched fragments do not place, no placement intersects a player, and the smart highlight follows the next tile. Claim protection and gameplay remain unverified for this revision.
+
+## 0.1.2 changes
+- Mining input renews a short server-side lease; the server advances mining on player ticks. Releasing attack sends a stop request. Packet jitter no longer resets progress after a single missed input tick.
+- Precision clips occupied half-cube geometry individually. Smart falls back to precision when its tunnel scan finds no reachable cell. The yellow preview is rendered independently of vanilla block outlines.
+- Right-click with a fragment to start a subdivision in adjacent air, including on the outside of a different material. Empty cells inside a partial parent block accept only its exact material. No mixed-material parent blocks. Cobblestone never restores stone. Legacy stone fragments can still restore stone; regular stone mining still yields cobblestone.
+- Client and server must both update. Test holding attack stationary and while moving, stop/restart, all six placement faces, smart highlight with and without a vanilla hit, and the stone/cobblestone mismatch.

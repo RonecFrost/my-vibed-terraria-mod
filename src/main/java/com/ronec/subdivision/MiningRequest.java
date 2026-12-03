@@ -13,7 +13,7 @@ public record MiningRequest(int mode) implements CustomPacketPayload {
         StreamCodec.composite(ByteBufCodecs.VAR_INT, MiningRequest::mode, MiningRequest::new);
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     static void handle(MiningRequest request, IPayloadContext context) {
-        if (context.player() instanceof ServerPlayer player && request.mode >= 1 && request.mode <= 2)
-            MiningEngine.tick(player, request.mode);
+        if (context.player() instanceof ServerPlayer player && request.mode >= 0 && request.mode <= 2)
+            MiningEngine.request(player, request.mode);
     }
 }

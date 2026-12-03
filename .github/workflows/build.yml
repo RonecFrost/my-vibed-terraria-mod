@@ -23,11 +23,11 @@ jobs:
       - run: gradle build --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: Subdivision-Mining-0.1.1-alpha
-          path: build/libs/subdivision-mining-0.1.1-alpha.jar
+          name: Subdivision-Mining-0.1.2-alpha
+          path: build/libs/subdivision-mining-0.1.2-alpha.jar
           if-no-files-found: error
       - name: Publish successful alpha build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v0.1.1-alpha-build-${GITHUB_RUN_NUMBER}" build/libs/subdivision-mining-0.1.1-alpha.jar --prerelease --title "Subdivision Mining 0.1.1-alpha | Build ${GITHUB_RUN_NUMBER}" --notes "Experimental NeoForge 1.21.1. Use a disposable world. Compilation is not an in-game test."
+          gh release create "v0.1.2-alpha-build-${GITHUB_RUN_NUMBER}" build/libs/subdivision-mining-0.1.2-alpha.jar --prerelease --title "Subdivision Mining 0.1.2-alpha | Build ${GITHUB_RUN_NUMBER}" --notes "Experimental NeoForge 1.21.1. Use a disposable world. Compilation is not an in-game test."

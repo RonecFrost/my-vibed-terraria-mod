@@ -1,6 +1,7 @@
 package com.ronec.subdivision;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -18,31 +19,47 @@ final class FragmentItem extends Item {
         this.material = material;
     }
 
-    // A right-click on an exposed internal face selects the empty half-cell beside it.
-    static int placementBit(BlockPos pos, Vec3 location, net.minecraft.core.Direction face, BlockState state, SubdivisionMining.Material held) {
-        if (!(state.getBlock() instanceof TileBlock tile) || !tile.material.acceptsFragment(held)) return -1;
-        Vec3 point = location.add(Vec3.atLowerCornerOf(face.getNormal()).scale(.0001));
-        double x = point.x - pos.getX(), y = point.y - pos.getY(), z = point.z - pos.getZ();
-        if (x < 0 || x >= 1 || y < 0 || y >= 1 || z < 0 || z >= 1) return -1;
-        int bit = (x >= .5 ? 1 : 0) | (y >= .5 ? 2 : 0) | (z >= .5 ? 4 : 0);
-        return (TileBlock.mask(state) & (1 << bit)) == 0 ? bit : -1;
+    record Placement(BlockPos pos, int bit) {}
+
+    // Move across the clicked face into the adjoining half-cell, possibly in
+    // another parent block. Only air or a partial block of the exact material
+    // is eligible. Mixed-material parent blocks are intentionally unsupported.
+    static Placement placement(Level level, BlockPos clicked, Vec3 location, Direction face, SubdivisionMining.Material held) {
+        Vec3 relative = location.subtract(Vec3.atLowerCornerOf(clicked));
+        double x = Math.max(0.000001, Math.min(.999999,relative.x));
+        double y = Math.max(0.000001, Math.min(.999999,relative.y));
+        double z = Math.max(0.000001, Math.min(.999999,relative.z));
+        // Do not clamp the coordinate normal to the face.
+        if (face.getAxis() == Direction.Axis.X) x = relative.x;
+        if (face.getAxis() == Direction.Axis.Y) y = relative.y;
+        if (face.getAxis() == Direction.Axis.Z) z = relative.z;
+        Vec3 point = new Vec3(clicked.getX()+x,clicked.getY()+y,clicked.getZ()+z)
+            .add(Vec3.atLowerCornerOf(face.getNormal()).scale(.0001));
+        BlockPos pos = BlockPos.containing(point);
+        int bit = (point.x-pos.getX() >= .5 ? 1 : 0) | (point.y-pos.getY() >= .5 ? 2 : 0) | (point.z-pos.getZ() >= .5 ? 4 : 0);
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir()) return new Placement(pos,bit);
+        if (state.getBlock() instanceof TileBlock tile && tile.material.acceptsFragment(held)
+            && (TileBlock.mask(state) & (1 << bit)) == 0) return new Placement(pos,bit);
+        return null;
     }
 
     @Override public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
         if (player == null || player.isSpectator() || !player.getAbilities().mayBuild) return InteractionResult.PASS;
         Level level = context.getLevel();
-        BlockPos pos = context.getClickedPos();
-        BlockState state = level.getBlockState(pos);
-        int bit = placementBit(pos, context.getClickLocation(), context.getClickedFace(), state, material);
-        if (bit < 0) return InteractionResult.PASS;
-        if (!level.getWorldBorder().isWithinBounds(pos) || !level.mayInteract(player,pos)) return InteractionResult.FAIL;
+        Placement target = placement(level,context.getClickedPos(),context.getClickLocation(),context.getClickedFace(),material);
+        if (target == null) return InteractionResult.PASS;
+        BlockPos pos = target.pos();
+        int bit = target.bit();
+        if (level.isOutsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos) || !level.mayInteract(player,pos)) return InteractionResult.FAIL;
         if (!level.isUnobstructed(null,TileBlock.SHAPES[1 << bit].move(pos.getX(),pos.getY(),pos.getZ())))
             return InteractionResult.FAIL;
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        TileBlock tile = (TileBlock)state.getBlock();
-        int mask = TileBlock.mask(state) | (1 << bit);
-        BlockState replacement = mask == 255 ? tile.material.original.get().defaultBlockState() : state.setValue(TileBlock.MASK,mask);
+        BlockState state = level.getBlockState(pos);
+        int mask = (state.isAir() ? 0 : TileBlock.mask(state)) | (1 << bit);
+        BlockState replacement = mask == 255 ? material.original.get().defaultBlockState()
+            : material.tile.get().defaultBlockState().setValue(TileBlock.MASK,mask);
         if (!level.setBlock(pos,replacement,Block.UPDATE_ALL)) return InteractionResult.FAIL;
         if (!player.isCreative()) context.getItemInHand().shrink(1);
         var sound = replacement.getSoundType();
