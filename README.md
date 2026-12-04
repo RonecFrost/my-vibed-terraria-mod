@@ -1,38 +1,22 @@
-# Subdivision Mining — 0.1.3-alpha
+# My Vibed Terraria Mod — 0.1.0-alpha
 
-Standalone Minecraft Java 1.21.1 / NeoForge 21.1.268 / Java 21 prototype. No Ant Farm dependency.
+Clean standalone total-conversion prototype for Minecraft 26.1.2, NeoForge 26.1.2.128, Java 25. The previous Minecraft 1.21.1 subdivision code is preserved on archive/subdivision-mining; this mod is a new mod ID and is not an upgrade for old saves.
 
-Press B (rebindable) to cycle Standard, Precision, Smart. Hold the normal attack button.
-- Standard: vanilla breaking; breaking a partial block returns its remaining fragments if the tool is correct.
-- Precision: mine one of eight half-block cubes by aiming at it. Untouched blocks remain vanilla; partial masks have matching baked geometry and collision.
-- Smart: excavate the nearest reachable tile of a two-tile-wide, four-tile-high horizontal tunnel, using server-side raycasts. Steep vertical aiming falls back to precision. No instant area destruction.
-- Supports stone, cobblestone, dirt, deepslate, iron ore, coal ore, diamond ore. Other materials require Standard mode.
-- Stone now drops cobblestone fragments; legacy stone fragments still work. Eight matching fragments combine in a crafting table into one ordinary equivalent (stone -> cobblestone, deepslate -> cobbled deepslate, ore -> raw iron/coal/diamond). No fortune or silk touch bonuses on fragments; each tile consumes normal tool wear.
-- No mixed materials, player resizing, ramps, fluids or sideways gravity yet. No subdivision XP. No dedicated mining crack animation. Server-side validation is experimental; third-party claim compatibility not verified.
+## Prototype
+- Default Normal world preset is replaced with an upright strip; Terraria Strip is also listed explicitly. Make a **new world**.
+- 8,400 east-west by 128 north-south, x -4192 through 4207, z -64 through 63. Buildable Y -1920 through 479 (2400 blocks). Dimension and barrier walls extend to Y 639, a 160-block buffer above construction. No vanilla world-border restriction. The exterior is empty beyond a continuous one-block barrier shell; no physical ceiling. Server-side player containment backs up the walls and prevents flying over them.
+- Vanilla noise generator, biome source and surface materials remain. Extended depths use the vanilla noise router as-is, so deep terrain may be mostly solid and cave distribution is not Terraria-like yet. No custom blocks or Underworld generation yet. Nether/End remain available temporarily.
+- Player height 2.97 blocks, approximately 1 block wide. Adjusted base reach, step height, movement, jump and safe fall distance in strip worlds. Vanilla mobs are not scaled in this build.
+- B toggles smart mining. Hold attack to mine sequential ordinary blocks in a 2-wide, 3-high tunnel, using vanilla mining mechanics. Steep angles fall back to crosshair. Yellow selection outline; right-click retains ordinary targeting.
+- Placement against barriers, placing outside the strip or at/above Y480, and breaking barrier blocks are blocked for ordinary player actions. Spectator and admin commands remain debug escape routes. World generation cross-chunk feature leakage, pistons, fluids, teleport edge cases and other non-player block changes need in-game verification.
+- No subdivisions, fragments, hammers, custom textures, progression, or UI overhaul yet.
 
-Build: Java 21, Gradle 8.12, Python 3. Run `gradle build`. Generated baked models omit internal tile faces. The GitHub Actions workflow uploads a JAR and publishes a prerelease only after a successful build.
+## Build
+Java 25 + Gradle 9.2.1; gradle build. GitHub Actions publishes only successful builds. Strip geometry regression runs in check. CI compilation is not a world-loading test.
 
-## Test checklist
-1. Fresh creative world: B to Precision; remove all eight tiles from a stone block; check ray targeting and collision, including all faces.
-2. Survival with stone pickaxe: mine iron ore in eight fragments; craft raw iron, smelt. Try an incorrect tool, verify no ore drops.
-3. Mine some tiles and switch Standard: remaining fragment count must match. Save and reload.
-4. Smart mode: hold attack at a wall, verify tunnel clearance and sequential mining. Turn, stop, resume, change tools; check tool wear.
-5. Dedicated server: install mod on both ends, verify two players cannot duplicate fragments by hitting the same tile.
-6. Use disposable test worlds. Gameplay not verified by compilation alone.
-
-## 0.1.1 changes
-- Yellow selection outline uses the same target selector as the server, including smart mode. A yellow preview also marks a valid empty cell when holding a fragment.
-- Right-click an exposed internal face of a partial block with a matching fragment to refill that cell. As of 0.1.2, fragments can start new parent blocks in adjacent air; only exact matching materials can refill a partial block. Filling the eighth cell restores the corresponding vanilla block.
-- Fragment item models are small textured 3D cubes (quarter of normal GUI area). Existing block and item IDs are preserved.
-- Check that a fully restored block has its original state/material, mismatched fragments do not place, no placement intersects a player, and the smart highlight follows the next tile. Claim protection and gameplay remain unverified for this revision.
-
-## 0.1.2 changes
-- Mining input renews a short server-side lease; the server advances mining on player ticks. Releasing attack sends a stop request. Packet jitter no longer resets progress after a single missed input tick.
-- Precision clips occupied half-cube geometry individually. Smart falls back to precision when its tunnel scan finds no reachable cell. The yellow preview is rendered independently of vanilla block outlines.
-- Right-click with a fragment to start a subdivision in adjacent air, including on the outside of a different material. Empty cells inside a partial parent block accept only its exact material. No mixed-material parent blocks. Cobblestone never restores stone. Legacy stone fragments can still restore stone; regular stone mining still yields cobblestone.
-- Client and server must both update. Test holding attack stationary and while moving, stop/restart, all six placement faces, smart highlight with and without a vanilla hit, and the stone/cobblestone mismatch.
-
-## 0.1.3 changes
-- Precision and smart mining now both use the vanilla original block destroy progress multiplied by eight, with fractional carry between consecutive pieces of the same parent. No fixed two-tick floor and no creative instant-break bypass in subdivision modes. Creative still does not consume durability or drop items. Standard mode stays vanilla.
-- At most one tile per server tick; very fast tools may take eight ticks for all eight tiles even when vanilla can break a full block faster. No carry across changed targets, tools, modes, or interrupted sessions except normal continuation of the same parent.
-- Regression checks run during Gradle check. Test in survival and creative using bare hands on dirt, different pickaxe tiers on stone, and compare against normal mining without changing other conditions. No changes to placement, materials, or highlights.
+## Test in a disposable world
+1. Create default Normal world. Confirm dimension bounds, normal terrain, spawning and height. Test chunk generation at depth before exploring far.
+2. Check standing height, one-block stepping, movement, reach and a three-high tunnel.
+3. B smart toggle, hold attack; verify vanilla crack animation, mining speed, drops, yellow target and right-click placement.
+4. Teleport near north/south ends at surface and at depth; inspect barrier continuity and exterior. Attempt to place on barriers and above Y479; fly above build cap and try to cross. Test east/west ends too.
+5. Reload world and test multiplayer with mod on server and client. Tall chunks may be costly; monitor memory and generation time.

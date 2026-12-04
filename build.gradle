@@ -1,29 +1,20 @@
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.148'
+    id 'net.neoforged.moddev' version '2.0.149'
 }
-group = 'com.ronec.subdivision'
-version = '0.1.3-alpha'
-base { archivesName = 'subdivision-mining' }
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+group = 'com.ronec.vibedterraria'
+version = '0.1.0-alpha'
+base { archivesName = 'my-vibed-terraria' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 neoForge {
-    version = '21.1.268'
+    version = '26.1.2.128'
     runs { client { client() }; server { server(); programArgument '--nogui' } }
-    mods { subdivisionmining { sourceSet(sourceSets.main) } }
+    mods { vibedterraria { sourceSet(sourceSets.main) } }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
-def generated = layout.buildDirectory.dir('generated/tile-resources')
-sourceSets.main.resources.srcDir(generated)
-tasks.register('generateTileResources', Exec) {
-    inputs.file('tools/generate_assets.py')
-    outputs.dir(generated)
-    commandLine 'python3', 'tools/generate_assets.py', generated.get().asFile.absolutePath
-}
-tasks.named('processResources') { dependsOn 'generateTileResources' }
-
-tasks.register('miningTimingRegression', JavaExec) {
+tasks.register('stripRegression', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'com.ronec.subdivision.MiningTimingTest'
+    mainClass = 'com.ronec.vibedterraria.StripBoundsTest'
 }
-tasks.named('check') { dependsOn tasks.named('miningTimingRegression') }
+tasks.named('check') { dependsOn tasks.named('stripRegression') }

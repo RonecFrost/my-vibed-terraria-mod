@@ -2,19 +2,21 @@ modLoader="javafml"
 loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
-modId="subdivisionmining"
-version="0.1.3-alpha"
-displayName="Subdivision Mining"
-description='''Experimental eight-part block mining and smart tunnel excavation.'''
-[[dependencies.subdivisionmining]]
+modId="vibedterraria"
+version="0.1.0-alpha"
+displayName="My Vibed Terraria Mod"
+description='''A standalone upright strip-world Terraria-inspired prototype.'''
+[[mixins]]
+config="vibedterraria.mixins.json"
+[[dependencies.vibedterraria]]
 modId="neoforge"
 type="required"
-versionRange="[21.1,21.2)"
+versionRange="[26.1.2.128,26.2)"
 ordering="NONE"
 side="BOTH"
-[[dependencies.subdivisionmining]]
+[[dependencies.vibedterraria]]
 modId="minecraft"
 type="required"
-versionRange="[1.21.1,1.21.2)"
+versionRange="[26.1.2,26.1.3)"
 ordering="NONE"
 side="BOTH"

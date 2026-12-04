@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.ronec.vibedterraria.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MinecraftMiningMixin",
+    "OutlineMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
