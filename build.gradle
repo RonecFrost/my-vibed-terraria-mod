@@ -18,3 +18,5 @@ tasks.register('stripRegression', JavaExec) {
     mainClass = 'com.ronec.vibedterraria.StripBoundsTest'
 }
 tasks.named('check') { dependsOn tasks.named('stripRegression') }
+// The strip regression is a main-class check, not a test-framework suite.
+tasks.named('test') { failOnNoDiscoveredTests = false }
