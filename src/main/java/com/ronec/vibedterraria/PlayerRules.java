@@ -13,6 +13,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import java.util.WeakHashMap;
 
@@ -67,8 +68,8 @@ public final class PlayerRules {
         var pos=event.getPos();
         if (!StripBounds.canBuild(pos.getX(),pos.getY(),pos.getZ()) || event.getPlacedAgainst().is(Blocks.BARRIER)) event.setCanceled(true);
     }
-    @SubscribeEvent public static void breakBlock(BlockEvent.BreakEvent event) {
-        if (!(event.getLevel() instanceof Level level) || !strip(level)) return;
+    @SubscribeEvent public static void breakBlock(BreakBlockEvent event) {
+        if (!strip(event.getPlayer().level())) return;
         if (event.getState().is(Blocks.BARRIER) || !StripBounds.inside(event.getPos().getX(),event.getPos().getZ())) event.setCanceled(true);
     }
 }

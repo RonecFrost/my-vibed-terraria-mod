@@ -2,7 +2,6 @@ package com.ronec.vibedterraria;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
@@ -26,7 +25,7 @@ public final class ClientSmart {
         if(mc.player==null || mc.level==null || mc.screen!=null) return;
         while(TOGGLE.consumeClick()) {
             enabled=!enabled;
-            mc.player.displayClientMessage(Component.literal(enabled?"Smart mining: ON":"Smart mining: OFF"),true);
+            mc.player.sendOverlayMessage(Component.literal(enabled?"Smart mining: ON":"Smart mining: OFF"));
         }
     }
     public static BlockHitResult select(Minecraft mc,HitResult original) {
@@ -38,9 +37,8 @@ public final class ClientSmart {
         // Steep aiming uses normal crosshair selection. Horizontal smart mining
         // opens a two-wide, three-high tunnel around the player's current feet.
         if(Math.abs(look.y)>.7) return valid(mc,original);
-        Direction direction=Direction.getNearest(look.x,0,look.z);
-        boolean alongX=direction.getAxis()==Direction.Axis.X;
-        int sign=direction.getAxisDirection().getStep();
+        boolean alongX=Math.abs(look.x)>=Math.abs(look.z);
+        int sign=(alongX?look.x:look.z)>=0?1:-1;
         int start=(int)Math.floor(alongX?player.getX():player.getZ());
         // A centered player fits one tile, but two-wide tunnels allow comfortable movement.
         double side=alongX?player.getZ():player.getX();
